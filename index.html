@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ItemEngine Wiki</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: top bar, left nav tree + search, centered article, right "on this page" rail */
+:root{
+  --bg:#0e1014; --bg2:#14171d; --bg3:#1a1e26; --line:#252a33;
+  --fg:#e8ebf1; --mute:#9aa3b2; --link:#4aa3ff; --accent:#ffa21f;
+  --code:#171b22; --active:#12243b; --ok:#3ecf8e; --warn:#ffb02e;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#ffffff; --bg2:#f5f7fa; --bg3:#eceff4; --line:#dde2e9;
+  --fg:#14181f; --mute:#566070; --link:#0b6fd6; --accent:#b85f00;
+  --code:#f1f4f8; --active:#e4f0fd; --ok:#118a55; --warn:#a15c00; color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-padding-top:84px}
+body{background:var(--bg);color:var(--fg);font:15px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px;border-radius:4px}
+code,pre{font-family:var(--mono)}
+
+/* top bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.top-in{display:flex;align-items:center;gap:20px;height:56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.02em;color:var(--fg)}
+.brand:hover{text-decoration:none}
+.brand b{color:var(--accent)}
+.brand i{color:#3fd0ff;font-style:normal}
+.cube{width:22px;height:22px;flex:none}
+.menu-btn{display:none;background:none;border:1px solid var(--line);color:var(--fg);border-radius:8px;height:34px;width:38px;cursor:pointer;font-size:18px}
+.top-links{display:flex;gap:4px;margin-left:12px}
+.top-links a{color:var(--mute);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:6px 10px;border-radius:6px}
+.top-links a:hover{color:var(--fg);text-decoration:none}
+.top-links a.on{color:var(--fg);box-shadow:inset 0 -2px var(--link)}
+.sp{flex:1}
+.theme{background:var(--bg2);border:1px solid var(--line);color:var(--fg);height:34px;padding:0 12px;border-radius:8px;cursor:pointer;font:600 12px var(--sans)}
+.theme:hover{background:var(--bg3)}
+
+/* shell */
+.shell{display:grid;grid-template-columns:272px minmax(0,1fr) 230px;max-width:1500px;margin:0 auto}
+.side{position:sticky;top:calc(57px + env(safe-area-inset-top,0px));align-self:start;height:calc(100vh - 57px - env(safe-area-inset-top,0px));overflow-y:auto;border-right:1px solid var(--line);padding:20px 14px 28px max(16px,env(safe-area-inset-left,0px))}
+.wiki-title{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;margin-bottom:14px}
+.wiki-title .ic{width:32px;height:32px;border-radius:8px;background:var(--bg3);border:1px solid var(--line);display:grid;place-items:center}
+.search{position:relative;margin-bottom:14px}
+.search input{width:100%;height:40px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:0 12px 0 34px;font:13px var(--sans)}
+.search input::placeholder{color:var(--mute)}
+.search svg{position:absolute;left:11px;top:12px;color:var(--mute)}
+.results{position:absolute;left:0;right:0;top:46px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;max-height:360px;overflow:auto;z-index:15;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.results a{display:block;padding:9px 12px;color:var(--fg);border-bottom:1px solid var(--line);font-size:13px}
+.results a:last-child{border-bottom:0}
+.results a:hover{background:var(--bg3);text-decoration:none}
+.results small{display:block;color:var(--mute);font-size:12px;line-height:1.4;margin-top:2px}
+.results .none{padding:12px;color:var(--mute);font-size:13px}
+nav a.n{display:block;padding:6px 12px;border-radius:6px;color:var(--fg);font-size:13px;font-weight:500}
+nav a.n:hover{background:var(--bg2);text-decoration:none}
+nav a.n.on{background:var(--active);color:var(--link);font-weight:700}
+nav a.top1{font-weight:700;font-size:13px}
+.grp{margin:2px 0}
+.grp>button{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;color:var(--fg);font:700 13px var(--sans);padding:6px 12px;border-radius:6px;cursor:pointer;text-align:left}
+.grp>button:hover{background:var(--bg2)}
+.grp>button span{transition:transform .15s;color:var(--mute)}
+.grp.closed>button span{transform:rotate(-90deg)}
+.grp .kids{padding-left:12px}
+.grp.closed .kids{display:none}
+.ref{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.ref h6{margin:0 0 6px 12px;font-size:10px;letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
+
+/* article */
+main{min-width:0;padding:30px max(28px,env(safe-area-inset-right,0px)) 60px 44px}
+.crumbs{font-size:12px;color:var(--mute);display:flex;gap:8px}
+.crumbs a{color:var(--link)}
+.page{display:none}
+.page.show{display:block}
+h1{font-size:40px;line-height:1.15;margin:16px 0 18px;padding-bottom:18px;border-bottom:1px solid var(--line);font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:24px;margin:40px 0 12px;font-weight:700;letter-spacing:-.005em;text-wrap:balance}
+h3{font-size:18px;margin:28px 0 8px;font-weight:700}
+p,li{max-width:74ch}
+p{margin:0 0 14px}
+ul,ol{padding-left:22px;margin:0 0 16px}
+li{margin:5px 0}
+li::marker{color:var(--mute)}
+code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.86em}
+.pre{position:relative;margin:14px 0 20px;max-width:100%}
+pre{margin:0;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+pre code{background:none;border:0;padding:0;font-size:inherit}
+.cp{position:absolute;right:8px;top:8px;background:var(--bg3);border:1px solid var(--line);color:var(--mute);border-radius:6px;font:600 11px var(--sans);padding:3px 9px;cursor:pointer;opacity:0;transition:opacity .12s}
+.pre:hover .cp,.cp:focus-visible{opacity:1}
+.tw{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--bg2);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+tr:last-child td{border-bottom:0}
+td code{white-space:nowrap}
+td:last-child{min-width:240px}
+.box{border:1px solid var(--line);background:var(--bg2);border-radius:8px;padding:12px 16px;margin:16px 0 20px;max-width:74ch}
+.box b.t{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px}
+.box.tip b.t{color:var(--ok)} .box.warn b.t{color:var(--warn)} .box.info b.t{color:var(--link)}
+.box p:last-child{margin:0}
+.banner{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:20px 0 22px;background:var(--bg2)}
+.banner img{display:block;width:100%;height:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:18px 0 8px}
+.cards a{display:block;border:1px solid var(--line);background:var(--bg2);border-radius:10px;padding:14px 16px;color:var(--fg)}
+.cards a:hover{background:var(--bg3);text-decoration:none;border-color:var(--link)}
+.cards b{display:block;font-size:14px;margin-bottom:2px}
+.cards span{font-size:13px;color:var(--mute);line-height:1.5;display:block}
+details{border:1px solid var(--line);border-radius:8px;background:var(--bg2);margin:10px 0;max-width:74ch}
+summary{cursor:pointer;padding:11px 16px;font-weight:600;font-size:14px}
+details>div{padding:0 16px 8px}
+.foot{margin-top:46px;padding-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:12.5px}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.pn a{border:1px solid var(--line);border-radius:10px;padding:12px 16px;color:var(--fg);display:block}
+.pn a:hover{background:var(--bg2);text-decoration:none;border-color:var(--link)}
+.pn small{display:block;color:var(--mute);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.pn a.nx{text-align:right;grid-column:2}
+.pn a.pv:only-child{grid-column:1}
+
+/* right rail */
+.toc{position:sticky;top:calc(57px + env(safe-area-inset-top,0px));align-self:start;padding:34px 20px 20px 8px;font-size:13px;max-height:calc(100vh - 57px);overflow:auto}
+.toc h5{margin:0 0 10px;font-size:13px;font-weight:700}
+.toc a{display:block;color:var(--mute);padding:4px 0 4px 14px;border-left:1px solid var(--line);line-height:1.4}
+.toc a:hover{color:var(--fg);text-decoration:none}
+.toc a.on{color:var(--link);border-left-color:var(--link);font-weight:600}
+.toc a.l3{padding-left:28px;font-size:12.5px}
+
+@media (max-width:1180px){.shell{grid-template-columns:272px minmax(0,1fr)}.toc{display:none}}
+@media (max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .menu-btn{display:block}
+  .top-links{display:none}
+  .side{position:fixed;left:0;top:calc(57px + env(safe-area-inset-top,0px));bottom:0;height:auto;width:min(86vw,320px);background:var(--bg);z-index:25;transform:translateX(-102%);transition:transform .18s}
+  body.open .side{transform:none;box-shadow:12px 0 40px rgba(0,0,0,.4)}
+  main{padding:22px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+  h1{font-size:30px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="top-in">
+  <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+  <a class="brand" href="#home"><svg class="cube" viewBox="0 0 24 24"><polygon points="12,2 22,7.5 12,13 2,7.5" fill="#ffc15a"/><polygon points="2,7.5 12,13 12,23 2,17.5" fill="#d98200"/><polygon points="22,7.5 12,13 12,23 22,17.5" fill="#1fa3cc"/></svg><span><b>ITEM</b><i>ENGINE</i></span></a>
+  <div class="top-links"><a href="#home" id="tl1">Home</a><a href="#install" id="tl2">Docs</a><a href="#faq" id="tl3">FAQ</a><a href="#changelog" id="tl4">Changelog</a></div>
+  <div class="sp"></div>
+  <button class="theme" id="themeBtn" type="button">Theme</button>
+</div></header>
+
+<div class="shell">
+<aside class="side" id="side">
+  <div class="wiki-title"><span class="ic"><svg class="cube" viewBox="0 0 24 24"><polygon points="12,2 22,7.5 12,13 2,7.5" fill="#ffc15a"/><polygon points="2,7.5 12,13 12,23 2,17.5" fill="#d98200"/><polygon points="22,7.5 12,13 12,23 22,17.5" fill="#1fa3cc"/></svg></span>ItemEngine Wiki</div>
+  <div class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search ItemEngine" autocomplete="off" aria-label="Search">
+    <div class="results" id="res" hidden></div>
+  </div>
+  <nav id="nav">
+    <a class="n top1" href="#home">Home</a>
+    <a class="n top1" href="#install">Installation</a>
+    <a class="n top1" href="#faq">FAQ / Common Issues</a>
+    <a class="n top1" href="#commands">Commands &amp; Permissions</a>
+    <a class="n top1" href="#config">Configuration</a>
+    <div class="grp"><button type="button">Modeling <span>▾</span></button><div class="kids">
+      <a class="n" href="#create">Creating a Model</a>
+      <a class="n" href="#animate">Animating a Model</a>
+      <a class="n" href="#import">Importing a Model</a>
+    </div></div>
+    <div class="grp"><button type="button">Behavior <span>▾</span></button><div class="kids">
+      <a class="n" href="#triggers">Triggers &amp; States</a>
+      <a class="n" href="#combos">Combos &amp; Layers</a>
+      <a class="n" href="#attach">Attach to Items</a>
+    </div></div>
+    <div class="grp"><button type="button">Resource Pack <span>▾</span></button><div class="kids">
+      <a class="n" href="#pack">Building the Pack</a>
+      <a class="n" href="#optimize">Optimization</a>
+    </div></div>
+    <div class="ref"><h6>Reference</h6>
+      <a class="n" href="#changelog">Changelog</a>
+    </div>
+  </nav>
+</aside>
+
+<main id="main">
+<div class="crumbs"><a href="#home">Wikis</a><span>/</span><a href="#home">ItemEngine</a></div>
+
+<!-- HOME -->
+<section class="page" id="p-home" data-title="Home">
+  <h1>Home</h1>
+  <div class="banner"><img src="banner.png" alt="ItemEngine banner" width="1400" height="460"></div>
+  <h2>Welcome to the ItemEngine Wiki!</h2>
+  <p><b>ItemEngine</b> is a server plugin that turns 3D models into animated custom items. Put a Blockbench, vanilla JSON, Bedrock or OBJ model in a folder, and the plugin bakes it, builds the resource pack and gives you an item that plays animations in the player's hand.</p>
+  <p>This wiki covers installation, how to prepare and animate a model, how to wire animations to clicks and movement, and how to ship the generated pack to your players.</p>
+  <div class="cards">
+    <a href="#install"><b>Installation</b><span>Get your first animated item running in five steps.</span></a>
+    <a href="#create"><b>Creating a Model</b><span>What to build in Blockbench so it bakes cleanly.</span></a>
+    <a href="#animate"><b>Animating a Model</b><span>Keyframes, Molang, loop modes and special animations.</span></a>
+    <a href="#triggers"><b>Triggers &amp; States</b><span>Play animations on click, equip, hit, walk and sneak.</span></a>
+    <a href="#attach"><b>Attach to Items</b><span>Give a model to an existing MMOItems or vanilla item.</span></a>
+    <a href="#faq"><b>FAQ / Common Issues</b><span>Invisible items, flipped textures, reversed rotations.</span></a>
+  </div>
+  <div class="foot">Updated Nov 29, 2026 · ItemEngine 1.0</div>
+</section>
+
+<!-- INSTALL -->
+<section class="page" id="p-install" data-title="Installation">
+  <h1>Installation</h1>
+  <p>ItemEngine needs no external tools. The obj³ encoder is built into the plugin, so Python is not required.</p>
+  <h2>Requirements</h2>
+  <ul>
+    <li>Target <b>Minecraft 26.2</b>. The plugin ships the <code>core/item</code> shader from obj³ tag 26.2. Older versions use a different shader and are not supported.</li>
+    <li>Server <b>1.21.4+</b> for <a href="#attach">attach</a> (uses the <code>item_model</code> component).</li>
+    <li>Players must <b>not</b> use Iris or OptiFine shader packs. They conflict with core shaders and ItemEngine items will not render.</li>
+  </ul>
+  <h2>Quick start</h2>
+  <ol>
+    <li>Put <code>ItemEngine-1.0.jar</code> in <code>plugins/</code> and start the server.</li>
+    <li>Copy <code>examples/example.bbmodel</code> to <code>plugins/ItemEngine/models/</code>, or use your own model.</li>
+    <li>The build runs automatically. The plugin watches the folder every 5 seconds. To build by hand run <code>/itemengine build</code> (<code>build force</code> re-bakes everything).</li>
+    <li>Take <code>plugins/ItemEngine/pack/itemengine-pack.zip</code> and host it, or set <code>pack.merge-into</code> and <code>pack.post-build-command</code> in <code>config.yml</code> to automate this.</li>
+    <li>Run <code>/itemengine give example</code> and hold the item. The idle loop starts. Left and right click play the <code>attack</code> animation.</li>
+  </ol>
+  <h2>Folder layout</h2>
+  <div class="pre"><pre><code>plugins/ItemEngine/
+├─ config.yml
+├─ pack.key                  # per-server secret, keep it
+├─ models/
+│  ├─ example.bbmodel
+│  ├─ sword.json  + sword.png
+│  └─ blade/                 # OBJ folder model
+│     ├─ 1.obj 2.obj 3.obj
+│     └─ blade.png
+└─ pack/
+   └─ itemengine-pack.zip</code></pre></div>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- FAQ -->
+<section class="page" id="p-faq" data-title="FAQ / Common Issues">
+  <h1>FAQ / Common Issues</h1>
+  <details open><summary>The item is invisible in game</summary><div>
+    <ul>
+      <li>Check that the player downloaded the latest <code>itemengine-pack.zip</code>.</li>
+      <li>Shader packs (Iris, OptiFine) disable core shaders. ItemEngine items do not render under them.</li>
+      <li><code>visibility: 2</code> means the item is only visible in the first-person hand. Use <code>7</code> for debugging (GUI + hand + world).</li>
+      <li>Run <code>/itemengine build</code> and read the console for warnings.</li>
+    </ul></div></details>
+  <details><summary>The texture is upside down</summary><div><p>Set <code>flip-uv: true</code> in <code>config.yml</code>, then <code>/itemengine build force</code>.</p></div></details>
+  <details><summary>A rotation turns the wrong way compared to Blockbench</summary><div><p>Change one value of <code>rotation-sign</code> to <code>-1</code> (for example <code>[1, -1, 1]</code>). Do the same with <code>position-sign</code> when a position animation moves in the opposite direction.</p></div></details>
+  <details><summary>The model is too big, too small or in the wrong place</summary><div>
+    <p>Use <code>scale</code> and <code>offset</code> in config. For the hand position use <code>display.firstperson_righthand</code> and adjust it in game with <code>F3 + T</code> to reload the pack. OBJ meshes larger than <code>max-model-size</code> (default 3.0 blocks) are scaled down at build time.</p></div></details>
+  <details><summary>The draw animation is cut off at the start</summary><div><p>After a slot change the client lowers and raises the hand for about 5 ticks. Raise <code>equip-delay-ticks</code> (default 4), globally or per model.</p></div></details>
+  <details><summary>The animation jumps when it loops</summary><div><p>The final pose differs from the first pose. The build log prints <code>WARNING: animation jumps</code>. Make the last keyframe match the first one.</p></div></details>
+  <details><summary>My animation name in config does nothing</summary><div><p>After every build ItemEngine prints a warning for an animation name that matches nothing, an unknown input such as <code>left_clik</code>, or a <code>models:</code> key without a model, together with the names that do exist.</p></div></details>
+  <details><summary>"Build is already running"</summary><div><p>A build is in progress. Wait for it to finish. If a build ended with an <code>OutOfMemoryError</code>, the lock is released. Give the server more heap if it happens with big OBJ sequences.</p></div></details>
+  <details><summary>Flat cubes show odd lighting or gaps</summary><div><p>Zero-area faces (the four edge faces of every flat cube) are removed automatically to save about 30% data. This does not change how the model looks.</p></div></details>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- COMMANDS -->
+<section class="page" id="p-commands" data-title="Commands &amp; Permissions">
+  <h1>Commands &amp; Permissions</h1>
+  <p>Main command: <code>/itemengine</code>. Alias: <code>/ie</code>.</p>
+  <h2>Commands</h2>
+  <div class="tw"><table>
+    <tr><th>Command</th><th>Description</th></tr>
+    <tr><td><code>/ie</code></td><td>Open the chest menu.</td></tr>
+    <tr><td><code>/ie list</code></td><td>List loaded models.</td></tr>
+    <tr><td><code>/ie build [force]</code></td><td>Build the pack. <code>force</code> re-bakes every model.</td></tr>
+    <tr><td><code>/ie reload</code></td><td>Reload <code>config.yml</code>.</td></tr>
+    <tr><td><code>/ie give &lt;model&gt; [player]</code></td><td>Give the model item.</td></tr>
+    <tr><td><code>/ie attach &lt;model&gt;</code></td><td>Attach a model to the item in your hand.</td></tr>
+    <tr><td><code>/ie detach</code></td><td>Remove the attached model.</td></tr>
+    <tr><td><code>/ie play &lt;anim&gt; [player]</code></td><td>Play an animation.</td></tr>
+    <tr><td><code>/ie stop [player]</code></td><td>Stop the current animation.</td></tr>
+    <tr><td><code>/ie pack</code></td><td>Show pack information.</td></tr>
+  </table></div>
+  <h2>Permissions</h2>
+  <div class="tw"><table>
+    <tr><th>Permission</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>itemengine.admin</code></td><td>op</td><td>All commands and the menu.</td></tr>
+    <tr><td><code>itemengine.use</code></td><td>true</td><td>Use ItemEngine items.</td></tr>
+  </table></div>
+  <h2>The chest menu</h2>
+  <p>The menu lists every model. From there you can take the item, attach it to the held item, play animations, change settings such as max FPS, tolerance and scale, and rebuild. Changes are written to <code>config.yml</code> and <b>your comments stay in place</b>.</p>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- CONFIG -->
+<section class="page" id="p-config" data-title="Configuration">
+  <h1>Configuration</h1>
+  <p>All options live in <code>plugins/ItemEngine/config.yml</code>. Run <code>/ie reload</code> after editing, and <code>/ie build force</code> when an option changes how models are baked.</p>
+  <h2>General</h2>
+  <div class="tw"><table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>auto-build</code></td><td>true</td><td>Watch <code>models/</code> and build when a model changes.</td></tr>
+    <tr><td><code>watch-interval-seconds</code></td><td>5</td><td>How often the folder is checked.</td></tr>
+    <tr><td><code>material</code></td><td>leather_horse_armor</td><td>Base item. It needs a colour tint. <code>potion</code> also works.</td></tr>
+    <tr><td><code>visibility</code></td><td>2</td><td>1 = GUI, 2 = first-person hand, 4 = world. Add them together.</td></tr>
+    <tr><td><code>scale</code> / <code>offset</code></td><td>1.0 / [0,0,0]</td><td>Applied to the first-person hand model.</td></tr>
+    <tr><td><code>flip-uv</code></td><td>false</td><td>Flip textures vertically.</td></tr>
+    <tr><td><code>rotation-sign</code> / <code>position-sign</code></td><td>[1,1,1]</td><td>Invert an axis of animated rotation or position.</td></tr>
+    <tr><td><code>equip-delay-ticks</code></td><td>4</td><td>Delay before the draw animation starts.</td></tr>
+    <tr><td><code>no-shadow</code></td><td>false</td><td>Disable shading on the model.</td></tr>
+  </table></div>
+  <h2>First-person display</h2>
+  <div class="pre"><pre><code>display:
+  firstperson_righthand:
+    rotation: [0, 0, 0]
+    translation: [0, 0, 0]
+    scale: [1, 1, 1]
+  firstperson_lefthand:
+    rotation: [0, 0, 0]
+    translation: [0, 0, 0]
+    scale: [1, 1, 1]</code></pre></div>
+  <p>Values match <b>Display &gt; First Person</b> in Blockbench. GUI and ground placement come from <a href="#animate">special animations</a> named <code>gui</code> and <code>drop</code>.</p>
+  <h2>Per model settings</h2>
+  <p>The key is the file name without extension, lower case. Spaces may be written as underscores or kept (<code>Peace Blade</code> also works). A model with an animation named <code>idle</code> loops it by default without any entry.</p>
+  <div class="pre"><pre><code>models:
+  example:
+    idle: idle
+    equip-delay-ticks: 6
+    triggers:
+      right-click: attack
+      left-click: attack
+    states:
+      walk: walk
+      sneak: sneak</code></pre></div>
+  <p>See <a href="#triggers">Triggers &amp; States</a> and <a href="#combos">Combos &amp; Layers</a> for the full syntax. Size related options are on the <a href="#optimize">Optimization</a> page.</p>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- CREATE -->
+<section class="page" id="p-create" data-title="Creating a Model">
+  <h1>Creating a Model</h1>
+  <p>ItemEngine reads Blockbench <code>.bbmodel</code> files directly. Both the classic format and Blockbench 5.x (format_version 5.0, where group pivots are stored in a <code>groups</code> array) are supported.</p>
+  <h2>What to build</h2>
+  <ul>
+    <li>Use <b>cubes</b>. Meshes are not supported in <code>.bbmodel</code>. If you need a mesh, export it as <a href="#import">OBJ</a>.</li>
+    <li>Group cubes into <b>groups (bones)</b> and animate the groups. Nested groups (shoulder → elbow → hand → finger) inherit the transforms of their parents.</li>
+    <li>Set the <b>pivot</b> (origin) of every group where it should rotate. Rotation and scale happen around the pivot, in the same order Blockbench uses.</li>
+    <li>Groups hidden in Blockbench are not baked.</li>
+  </ul>
+  <div class="box tip"><b class="t">Root bone</b><p>When a model has more than one top level group or cube, everything is wrapped in one main bone called <code>root</code> automatically. Pivots of your own groups are kept.</p></div>
+  <h2>Textures</h2>
+  <ul>
+    <li>Several textures are merged into one small sheet. Unused textures are dropped, identical ones are stored once, the rest are packed side by side. UVs are fixed for you.</li>
+    <li><b>Flipbook</b>: a tall texture whose height is a multiple of its width (for example 16×64 = 4 frames) becomes an animated texture. <code>frame_time</code> and <code>frame_interpolate</code> are read from the model. A flipbook applies to the whole model, so the model should have only one texture.</li>
+    <li>Cube faces whose texture area is fully transparent are removed (<code>drop-invisible-faces</code>).</li>
+  </ul>
+  <h2>First-person position</h2>
+  <p>Set <code>display.firstperson_righthand</code> in the config (same fields as Blockbench), then use <code>F3 + T</code> in game to reload the pack and check. Large models can be reduced with <code>scale</code>.</p>
+  <h2>Static pose</h2>
+  <p>Every model automatically gets a <code>static</code> animation (no movement) used for other players, the hotbar and items on the ground. To control it yourself, make an animation called <code>static</code> in Blockbench. See <a href="#animate">Animating a Model</a>.</p>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- ANIMATE -->
+<section class="page" id="p-animate" data-title="Animating a Model">
+  <h1>Animating a Model</h1>
+  <p>Animations are created in Blockbench and baked into data textures. The shader plays them from the game clock on every render frame, so they stay smooth at the player's FPS and the server does not update the item every tick.</p>
+  <h2>Supported features</h2>
+  <ul>
+    <li>Group and single cube animation: position, rotation, scale.</li>
+    <li>Interpolation: <code>linear</code>, <code>catmullrom</code>, <code>bezier</code> (with handles), <code>step</code>, and quaternion <code>slerp</code>, matching Blockbench.</li>
+    <li>Loop modes <code>once</code>, <code>loop</code> and <code>hold</code> (hold on last frame), plus start delay and loop delay.</li>
+    <li><b>Molang</b>: <code>math.*</code>, <code>query.anim_time</code>, <code>variable.*</code> and ternary expressions.</li>
+  </ul>
+  <h2>Special animation names</h2>
+  <div class="tw"><table>
+    <tr><th>Name</th><th>Used for</th></tr>
+    <tr><td><code>idle</code></td><td>Default loop while the item is held.</td></tr>
+    <tr><td><code>static</code></td><td>What other players see, hotbar/GUI and dropped items.</td></tr>
+    <tr><td><code>gui</code></td><td>Inventory and hotbar pose. Not baked into a texture: the first frame is fitted to one display transform.</td></tr>
+    <tr><td><code>drop</code> / <code>ground</code></td><td>Item on the ground, handled like <code>gui</code>.</td></tr>
+    <tr><td><code>draw</code></td><td>Typical name for <code>triggers.equip</code>.</td></tr>
+  </table></div>
+  <div class="box warn"><b class="t">gui and drop limits</b><p>Only a rigid move of the whole model (rotate, move, scale) can be expressed. If the pose moves bones differently the log prints <code>WARNING: pose is not a rigid move of the whole model</code> and the nearest fit is used. Mirrored poses are ignored.</p></div>
+  <h2>Only the hand animates</h2>
+  <p>Animations other than <code>static</code> only show in the owner's first-person hand. Other players keep seeing the <code>static</code> pose while you swing or inspect.</p>
+  <h2>Long animations</h2>
+  <ul>
+    <li>If an animation does not fit one data texture (16384 px tall) the keyframe count is lowered step by step until it fits.</li>
+    <li>Animations too heavy for one texture are split into parts <code>name_1</code>, <code>name_2</code>… and played back to back with no gap. You still use the plain name in commands and config.</li>
+    <li>Looping animations with different periods are repeated together up to their least common multiple (max 8 s).</li>
+  </ul>
+  <h2>Names in config</h2>
+  <p>Animation names are stored as lower case slugs, so <code>Draw</code>, <code>draw sword</code> and <code>animation.draw</code> all find the same animation.</p>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- IMPORT -->
+<section class="page" id="p-import" data-title="Importing a Model">
+  <h1>Importing a Model</h1>
+  <p>Put a file in <code>plugins/ItemEngine/models/</code>. The file name becomes the model name, for example <code>/itemengine give sword</code>.</p>
+  <h2>Formats</h2>
+  <div class="tw"><table>
+    <tr><th>Format</th><th>Files</th><th>Notes</th></tr>
+    <tr><td>Blockbench</td><td><code>name.bbmodel</code></td><td>Animations, layers, flipbook, multi texture.</td></tr>
+    <tr><td>Vanilla model</td><td><code>name.json</code> + <code>name.png</code></td><td>Uses <code>elements</code>. Textures resolve from <code>#vars</code> by file name next to the json (<code>item/sword</code> → <code>sword.png</code>). <code>parent</code> and <code>display</code> are ignored.</td></tr>
+    <tr><td>Bedrock geometry</td><td><code>name.geo.json</code> + <code>name.png</code> (+ <code>name.animation.json</code>)</td><td>Bones, cubes, box or per-face UV, mirror, Molang animations. <b>Experimental.</b> X is mirrored like Blockbench. Report it if an axis is flipped.</td></tr>
+    <tr><td>Wavefront OBJ</td><td><code>name.obj</code> + <code>name.png</code></td><td>Static. 1 unit = 1 block, centred on x/z, lowest point on y=0.</td></tr>
+    <tr><td>OBJ sequence</td><td><code>name_01.obj</code>, <code>name_02.obj</code>…</td><td>Frame animation at 20 fps. Every frame needs identical topology.</td></tr>
+  </table></div>
+  <p>Not supported yet: glTF, FBX, MagicaVoxel.</p>
+  <h2>Folder models</h2>
+  <p>Put a model in its own folder and the folder name is the model name.</p>
+  <div class="pre"><pre><code>models/sword/
+├─ 1.obj
+├─ 2.obj
+├─ 3.obj
+├─ blade.png
+└─ handle.png</code></pre></div>
+  <ul>
+    <li>Several <code>.obj</code> files (<code>1.obj</code>, <code>2.obj</code>…) sorted by number are a frame animation at 20 fps. One <code>.obj</code> is static.</li>
+    <li>All textures are merged into one sheet. Link a material to a texture with a <code>.mtl</code> (<code>map_Kd</code>), or name each png like the material (<code>usemtl blade</code> → <code>blade.png</code>).</li>
+    <li>Suffixes like <code>_baseColor</code>, <code>_diffuse</code>, <code>_albedo</code> and Blender <code>.001</code> still match.</li>
+    <li>Textures can be png, jpg, jpeg, bmp or gif. WebP, TGA and DDS are not supported, convert them first.</li>
+    <li>Unused pngs and materials without a texture are listed in the build log. A <code>textures/</code> subfolder is also searched.</li>
+  </ul>
+  <h2>Automatic OBJ clean-up</h2>
+  <ul>
+    <li>Meshes longer than <code>max-model-size</code> (default 3.0 blocks, 0 = off) are scaled down. The log says by how much.</li>
+    <li>Textures are scaled to <code>texture-max-size</code> (default 1024 px) and recompressed.</li>
+    <li>Duplicate faces and zero-area faces are removed. Reversed copies (double-sided cloth) are kept.</li>
+    <li>Frame sequences drop every 2nd/3rd frame when linear interpolation stays inside <code>tolerance</code>. Timing is unchanged.</li>
+  </ul>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- TRIGGERS -->
+<section class="page" id="p-triggers" data-title="Triggers &amp; States">
+  <h1>Triggers &amp; States</h1>
+  <p>Triggers play an animation when something happens. States replace the idle loop while the player is doing something.</p>
+  <h2>Inputs</h2>
+  <div class="tw"><table>
+    <tr><th>Input</th><th>When</th></tr>
+    <tr><td><code>equip</code></td><td>The item is held (also when swapping hands with F).</td></tr>
+    <tr><td><code>left-click</code></td><td>Left click. A left click on an entity also uses this.</td></tr>
+    <tr><td><code>right-click</code></td><td>Right click.</td></tr>
+    <tr><td><code>shift-left-click</code></td><td>Sneak + left click.</td></tr>
+    <tr><td><code>shift-right-click</code></td><td>Sneak + right click.</td></tr>
+    <tr><td><code>hit</code></td><td>Hitting an entity.</td></tr>
+  </table></div>
+  <h2>Example</h2>
+  <div class="pre"><pre><code>models:
+  mymodel:
+    idle: idle
+    triggers:
+      equip: draw
+      right-click: block
+      shift-right-click: inspect
+      left-click: attack
+    states:
+      walk: walk
+      sprint: sprint
+      sneak: sneak</code></pre></div>
+  <p>A trigger plays once, or holds on the last frame if the Blockbench loop mode is <b>Hold on last frame</b>. States are loops that replace <code>idle</code> while moving.</p>
+  <h2>The draw animation</h2>
+  <p>After the slot changes, the client lowers and raises the hand for about 5 ticks. The draw animation therefore starts <code>equip-delay-ticks</code> later (default 4, per model <code>models.&lt;m&gt;.equip-delay-ticks</code>, 0 = at once). Until then the shader holds frame 0.</p>
+  <h2>How it is controlled</h2>
+  <p>The animation is chosen through a string <code>custom_model_data</code> <code>&lt;model&gt;_&lt;anim&gt;</code>, and <code>hand_animation_on_swap: false</code> stops the vanilla swap animation. The dye colour of the item stores the start tick, and the shader plays the animation from the game time. The server updates the item only when state changes (click, equip, hit, walk, sprint, sneak) and about every 5 minutes to refresh the start tick.</p>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- COMBOS -->
+<section class="page" id="p-combos" data-title="Combos &amp; Layers">
+  <h1>Combos &amp; Layers</h1>
+  <h2>Combos</h2>
+  <p>An input can hold a single animation or a combo: a list of animations where each press plays the next one. Combos live under the input.</p>
+  <div class="pre"><pre><code>triggers:
+  left-click:
+    combo:
+      animations: [attack1, attack2, attack3, attack4]
+      advance-after-seconds: 0.43
+      window-ticks: 12
+      loop: true
+  shift-left-click:
+    combo: [heavy1, heavy2]
+  hit: [hit1, hit2]</code></pre></div>
+  <div class="tw"><table>
+    <tr><th>Option</th><th>Description</th></tr>
+    <tr><td><code>animations</code></td><td>The animations, in order.</td></tr>
+    <tr><td><code>advance-after-seconds</code></td><td>The next click counts after this many seconds since the current animation started.</td></tr>
+    <tr><td><code>advance-at</code></td><td>The same, per animation. Wins over <code>advance-after-seconds</code>.</td></tr>
+    <tr><td><code>advance-after</code></td><td>Fraction of the animation (0-1), used when the two options above are missing.</td></tr>
+    <tr><td><code>window-ticks</code></td><td>Maximum gap after the animation ends. Waiting longer restarts the combo.</td></tr>
+    <tr><td><code>loop</code></td><td>After the last animation: <code>true</code> returns to the first, <code>false</code> stops until the combo resets.</td></tr>
+  </table></div>
+  <p>A short form (<code>combo: [a, b]</code>) and a bare list (<code>hit: [hit1, hit2]</code>) are both combos.</p>
+  <h2>Layers</h2>
+  <p>Layers merge several Blockbench animations into one main animation. All bones run at the same time: positions and rotations are added, scales are multiplied.</p>
+  <div class="pre"><pre><code>models:
+  example:
+    layers:
+      main: [idle, wave]
+      full: ["*"]        # "*" = every animation
+    idle: main</code></pre></div>
+  <p>The merged name can be used anywhere an animation name is accepted. Looping animations with different periods repeat together at their least common multiple (max 8 s). If the final pose differs from the first pose, the log prints <code>WARNING: animation jumps</code>.</p>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- ATTACH -->
+<section class="page" id="p-attach" data-title="Attach to Items">
+  <h1>Attach to Items</h1>
+  <p><b>Attach</b> puts a model on an item that already exists, for example a sword from MMOItems, without changing its name, lore, attributes or skills. Only three things are added: the <code>item_model</code> component, a colour in <code>custom_model_data</code> (the animation clock) and one marker tag.</p>
+  <div class="box info"><b class="t">Requirements</b><p>Server 1.21.4+ and the resource pack from your latest build.</p></div>
+  <h2>Manual</h2>
+  <div class="pre"><pre><code>/ie attach peaceblade     # hold the item first
+/ie detach</code></pre></div>
+  <p>The same actions are in the <code>/ie</code> menu.</p>
+  <h2>Automatic rules</h2>
+  <p>An item you hold that matches a rule gets the model right away. Every key you write in a rule must match, and a rule needs at least one.</p>
+  <div class="pre"><pre><code>attach:
+  rules:
+    - mmoitems: "SWORD:PEACE_BLADE"
+      model: peaceblade
+    - material: DIAMOND_SWORD
+      name-contains: "peace"
+      model: peaceblade</code></pre></div>
+  <div class="tw"><table>
+    <tr><th>Key</th><th>Matches</th></tr>
+    <tr><td><code>material</code></td><td>Item type, e.g. <code>DIAMOND_SWORD</code>.</td></tr>
+    <tr><td><code>name-contains</code></td><td>Item name contains the text (colours ignored).</td></tr>
+    <tr><td><code>mmoitems</code></td><td><code>TYPE:ID</code> of an MMOItems item, or the ID alone.</td></tr>
+  </table></div>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- PACK -->
+<section class="page" id="p-pack" data-title="Building the Pack">
+  <h1>Building the Pack</h1>
+  <p>Every build bakes your models and writes <code>plugins/ItemEngine/pack/itemengine-pack.zip</code>: assets, the ItemEngine shader, item definitions and a notice file.</p>
+  <h2>Pack options</h2>
+  <div class="pre"><pre><code>pack:
+  output: pack/itemengine-pack.zip
+  merge-into: ""            # path to your server pack zip
+  min-format: 70
+  max-format: 9999
+  post-build-command: ""    # console command after a successful build</code></pre></div>
+  <ul>
+    <li><code>merge-into</code>: merge into your own pack instead of using a separate one.</li>
+    <li><code>post-build-command</code>: run a command after each successful build, for example a script that uploads the pack.</li>
+    <li><code>min-format</code> / <code>max-format</code>: a wide range avoids the "incompatible" warning. 26.2 = 88, 26.3 = 97.</li>
+  </ul>
+  <h2>Merging with an existing pack</h2>
+  <ul>
+    <li>An existing <code>items/leather_horse_armor.json</code> is merged automatically when it uses <code>select custom_model_data</code>.</li>
+    <li>Your own <code>core/item.*</code> shaders and <code>include/itemengine_*</code> files are overwritten. The log lists every overwrite.</li>
+    <li>Other obj³ models in your pack keep working.</li>
+  </ul>
+  <h2>Obfuscation</h2>
+  <p>Namespace, model json, textures, <code>custom_model_data</code> strings, shader includes and shader functions are renamed automatically from a per-server secret in <code>plugins/ItemEngine/pack.key</code>. It is created on first start.</p>
+  <div class="box warn"><b class="t">Keep pack.key</b><p>If you delete it, every name changes and all players download the pack again. This is obfuscation, not encryption: the client must read the pack to render it. The pack description is neutral ("Resource Pack"), and <code>NOTICE.txt</code> (objmc / obj-cubed MIT notice) must stay in the pack.</p></div>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- OPTIMIZE -->
+<section class="page" id="p-optimize" data-title="Optimization">
+  <h1>Optimization</h1>
+  <p>Smaller packs download faster and load lighter on the client. These options trade a little accuracy for size. Defaults are a good balance.</p>
+  <div class="tw"><table>
+    <tr><th>Option</th><th>Default</th><th>Effect</th></tr>
+    <tr><td><code>tolerance</code></td><td>0.05</td><td>Allowed interpolation error in model pixels (1 px = 1/16 block). 0.02 is very accurate, 0.15 is light. Keyframes are chosen automatically as few as possible within this limit.</td></tr>
+    <tr><td><code>max-fps</code></td><td>120</td><td>Upper limit of keyframes per second. Fast 360° spins need many keyframes.</td></tr>
+    <tr><td><code>skin-animation</code></td><td>true</td><td>Stores one 3×4 matrix per bone per keyframe instead of one position per vertex. About 5-15× smaller data. <code>false</code> forces the per-vertex format.</td></tr>
+    <tr><td><code>share-model-json</code></td><td>true</td><td>Writes the model elements once as a parent model. About 20% smaller pack.</td></tr>
+    <tr><td><code>compact</code></td><td>true</td><td>Compact vertex table, about one third smaller. Turn off only for debugging.</td></tr>
+    <tr><td><code>split-keyframes-per-second</code></td><td>12</td><td>Keyframes per second in each part when an animation is split. Higher is smoother and larger.</td></tr>
+    <tr><td><code>vertex-precision</code></td><td>16</td><td>Vertex grid in 1/65536 block. 16 = 1/4096 block, invisible. 1 = exact.</td></tr>
+    <tr><td><code>drop-invisible-faces</code></td><td>true</td><td>Removes faces whose texture area is fully transparent.</td></tr>
+    <tr><td><code>max-model-size</code></td><td>3.0</td><td>OBJ meshes longer than this (blocks) are scaled down. 0 = off.</td></tr>
+    <tr><td><code>texture-max-size</code></td><td>1024</td><td>Longest texture side for OBJ textures. Merged sheet max is twice this. 512 is lightest. 0 = off.</td></tr>
+  </table></div>
+  <div class="box tip"><b class="t">Measured example</b><p>A model with 21k faces and 186 bones: idle 583 KB, draw 710 KB, a 15 second animation 2.2 MB at 60 keyframes/s. The per-vertex format needs 4.3 MB for the draw animation alone.</p></div>
+  <h2>Memory</h2>
+  <p>Keyframes are limited to what fits in about 30% of <code>-Xmx</code>, and a warning appears in the build log when that happens. Heavy OBJ sequences load only every Nth frame when they would not fit in memory, with the same duration. Builds cache what did not change, so only edited animations are baked again.</p>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<!-- CHANGELOG -->
+<section class="page" id="p-changelog" data-title="Changelog">
+  <h1>Changelog</h1>
+  <h2>1.0</h2>
+  <p>First release of ItemEngine.</p>
+  <ul>
+    <li>Model formats: Blockbench <code>.bbmodel</code>, vanilla JSON, Bedrock geometry (experimental) and Wavefront OBJ (static, sequences and folder models).</li>
+    <li>Animations with keyframes, Molang, all Blockbench interpolation modes and loop modes.</li>
+    <li>Triggers (<code>equip</code>, clicks, <code>hit</code>), states (<code>walk</code>, <code>sprint</code>, <code>sneak</code>), combos and layers.</li>
+    <li>Special animations: <code>static</code>, <code>gui</code> and <code>drop</code>.</li>
+    <li><a href="#attach">Attach</a> a model to an existing item such as an MMOItems sword.</li>
+    <li>Chest menu at <code>/ie</code>.</li>
+    <li>Automatic resource pack generation with a built-in encoder, no Python needed.</li>
+    <li>Pack obfuscation based on a per-server <code>pack.key</code>.</li>
+    <li>Size options: <code>tolerance</code>, bone-matrix animation, shared model json, compact vertex table and automatic splitting of long animations.</li>
+  </ul>
+  <div class="foot">Updated Nov 29, 2026</div>
+</section>
+
+<div class="pn" id="pn"></div>
+</main>
+
+<aside class="toc" id="toc"><h5>On this page</h5><div id="tocList"></div></aside>
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement, $=function(s,c){return (c||document).querySelector(s)}, $$=function(s,c){return Array.prototype.slice.call((c||document).querySelectorAll(s))};
+  var pages=$$('.page'), links=$$('#nav a.n'), order=links.map(function(a){return a.getAttribute('href').slice(1)});
+  var titles={}; pages.forEach(function(p){titles[p.id.slice(2)]=p.getAttribute('data-title')});
+  function cur(){var h=location.hash.slice(1); return titles[h]?h:'home'}
+
+  /* theme */
+  function applyTheme(t){ if(t){root.setAttribute('data-theme',t)} else {root.removeAttribute('data-theme')} }
+  try{var st=localStorage.getItem('ie-theme'); if(st) applyTheme(st)}catch(e){}
+  $('#themeBtn').addEventListener('click',function(){
+    var dark=root.getAttribute('data-theme')!=='light';
+    var n=dark?'light':'dark'; applyTheme(n); try{localStorage.setItem('ie-theme',n)}catch(e){}
+  });
+
+  /* nav groups */
+  $$('.grp>button').forEach(function(b){b.addEventListener('click',function(){b.parentNode.classList.toggle('closed')})});
+  $('#menuBtn').addEventListener('click',function(){document.body.classList.toggle('open')});
+
+  /* route */
+  var spy=[];
+  function show(){
+    var id=cur();
+    pages.forEach(function(p){p.classList.toggle('show',p.id==='p-'+id)});
+    links.forEach(function(a){var on=a.getAttribute('href')==='#'+id; a.classList.toggle('on',on);
+      if(on){var g=a.closest('.grp'); if(g) g.classList.remove('closed')}});
+    var tl={home:'tl1',faq:'tl3',changelog:'tl4'}; ['tl1','tl2','tl3','tl4'].forEach(function(t){$('#'+t).classList.remove('on')});
+    $('#'+(tl[id]||'tl2')).classList.add('on');
+    document.body.classList.remove('open');
+    document.title=(id==='home'?'ItemEngine Wiki':titles[id]+' · ItemEngine Wiki');
+    buildToc(id); buildPn(id); window.scrollTo(0,0);
+  }
+  function buildToc(id){
+    var box=$('#tocList'); box.innerHTML=''; spy=[];
+    $$('#p-'+id+' h2, #p-'+id+' h3').forEach(function(h,i){
+      if(id==='home'&&h.tagName==='H2'&&i===0&&$$('#p-home h2').length===1) {}
+      h.id=h.id||('s-'+id+'-'+i);
+      var a=document.createElement('a'); a.href='javascript:void(0)'; a.textContent=h.textContent;
+      if(h.tagName==='H3') a.className='l3';
+      a.addEventListener('click',function(){h.scrollIntoView({behavior:'smooth',block:'start'})});
+      box.appendChild(a); spy.push([h,a]);
+    });
+    onScroll();
+  }
+  function onScroll(){
+    var y=140, active=null;
+    spy.forEach(function(p){ if(p[0].getBoundingClientRect().top<y) active=p[1] });
+    spy.forEach(function(p){p[1].classList.toggle('on',p[1]===active)});
+    if(!active&&spy[0]) spy[0][1].classList.add('on');
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  function buildPn(id){
+    var i=order.indexOf(id), pn=$('#pn'); pn.innerHTML='';
+    function mk(k,cls,lab){var a=document.createElement('a'); a.href='#'+order[k]; a.className=cls; a.innerHTML='<small>'+lab+'</small>'+titles[order[k]]; pn.appendChild(a)}
+    if(i>0) mk(i-1,'pv','Previous'); if(i<order.length-1) mk(i+1,'nx','Next');
+  }
+  window.addEventListener('hashchange',show);
+
+  /* copy buttons */
+  $$('pre').forEach(function(pre){
+    var w=pre.parentNode;
+    var b=document.createElement('button'); b.className='cp'; b.type='button'; b.textContent='Copy'; w.appendChild(b);
+    b.addEventListener('click',function(){
+      var t=pre.innerText;
+      function done(){b.textContent='Copied'; setTimeout(function(){b.textContent='Copy'},1200)}
+      function sel(){var r=document.createRange(); r.selectNodeContents(pre); var s=getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent='Selected'; setTimeout(function(){b.textContent='Copy'},1200)}
+      try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}
+    });
+  });
+
+  /* search */
+  var idx=pages.map(function(p){return {id:p.id.slice(2),title:p.getAttribute('data-title'),text:p.innerText.replace(/\s+/g,' ')}});
+  var q=$('#q'), res=$('#res');
+  q.addEventListener('input',function(){
+    var v=q.value.trim().toLowerCase(); if(v.length<2){res.hidden=true;return}
+    var out=idx.map(function(p){var t=p.text.toLowerCase(), k=t.indexOf(v), tt=p.title.toLowerCase().indexOf(v);
+      return {p:p,k:k,score:(tt>=0?2:0)+(k>=0?1:0)}}).filter(function(r){return r.score>0}).sort(function(a,b){return b.score-a.score});
+    res.innerHTML='';
+    if(!out.length){res.innerHTML='<div class="none">No results for “'+v.replace(/</g,'&lt;')+'”</div>'}
+    out.slice(0,7).forEach(function(r){
+      var a=document.createElement('a'); a.href='#'+r.p.id;
+      var s=r.k>=0?r.p.text.slice(Math.max(0,r.k-40),r.k+90):'';
+      a.innerHTML='<b>'+r.p.title+'</b><small>'+(s?'…'+s.replace(/</g,'&lt;')+'…':'')+'</small>';
+      a.addEventListener('click',function(){res.hidden=true;q.value=''}); res.appendChild(a);
+    });
+    res.hidden=false;
+  });
+  document.addEventListener('click',function(e){if(!e.target.closest('.search')) res.hidden=true});
+  q.addEventListener('keydown',function(e){if(e.key==='Escape'){res.hidden=true;q.blur()}});
+
+  show();
+})();
+</script>
+
+</body>
+</html>
